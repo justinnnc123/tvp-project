@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Focus Up - Gamified Teachable Machine</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image"></script>
+</head>
+<body>
+    <h1>Focus Up - Gamified Study Helper</h1>
+    
+    <!-- Webcam -->
+    <video id="webcam" autoplay playsinline width="300" height="200"></video>
+    
+    <!-- Prediction and Gamification Stats -->
+    <p id="prediction-label">Status: Loading...</p>
+    <p>Points: <span id="points">0</span></p>
+    <p>Streak: <span id="streak">0</span></p>
+    <p>Session Timer: <span id="timer">0</span> sec</p>
+
+    <script>
+        let model, webcam;
+        let points = 0;
+        let streak = 0;
+        let timer = 0;  
+        let sessionActive = false;
+
+        async function init() {
+            const modelURL = "my_model/model.json";
+            const metadataURL = "my_model/metadata.json";
+
+            model = await tmImage.load(modelURL, metadataURL);
+
+            webcam = new tmImage.Webcam(300, 200, true);
+            await webcam.setup();
+            await webcam.play();
+            window.requestAnimationFrame(loop);
+
+            document.body.appendChild(webcam.canvas);
+        }
+
+        async function loop() {
+            webcam.update();
+            await predict();
+            window.requestAnimationFrame(loop);
+        }
+
+        async function predict() {
+            const prediction = await model.predict(webcam.canvas);
+
+            // Assuming index 0 = Focused, index 1 = Distracted
+            const focusedProb = prediction[0].probability;
+            const distractedProb = prediction[1].probability;
+
+            const statusLabel = document.getElementById("prediction-label");
+
+            if (focusedProb > distractedProb && focusedProb > 0.8) {
+                statusLabel.innerText = "Status: Focused";
+                if (!sessionActive) {
+                    sessionActive = true;
+                    timer = 0;
+                }
+                timer++;
+
+                if (timer % 5 === 0) {
+                    points += 10;
+                }
+                if (timer % 60 === 0) {
+                    streak++;
+                }
+            } else {
+                statusLabel.innerText = "Status: Distracted";
+                sessionActive = false;
+            }
+
+            document.getElementById("points").innerText = points;
+            document.getElementById("streak").innerText = streak;
+            document.getElementById("timer").innerText = timer;
+        }
+
+        init();
+    </script>
+</body>
+</html>
